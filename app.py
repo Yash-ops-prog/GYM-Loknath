@@ -1,69 +1,40 @@
-
-import flask
+import streamlit as st
 import pandas as pd
 import pickle
 
-# Initialize the Flask app
-app = flask.Flask(__name__)
+# Load model
+with open("linear_regression_model.pkl", "rb") as file:
+    model = pickle.load(file)
 
-# Load the trained model
-try:
-    with open('linear_regression_model.pkl', 'rb') as file:
-        model = pickle.load(file)
-    print("Model 'linear_regression_model.pkl' loaded successfully.")
-except FileNotFoundError:
-    print("Error: 'linear_regression_model.pkl' not found. Please ensure it's in the same directory.")
-    model = None # Handle case where model isn't loaded
+st.title("Calories Burned Prediction App")
 
-@app.route('/')
-def home():
-    return "<h1>Welcome to the Calories Burned Prediction API!</h1><p>Use the /predict endpoint to get predictions.</p>"
+st.write("Enter workout details below:")
 
-@app.route('/predict', methods=['POST'])
-def predict():
-    if model is None:
-        return flask.jsonify({'error': 'Model not loaded.'}), 500
+# Create inputs
+age = st.number_input("Age", 0, 100)
+gender = st.selectbox("Gender", ["Male", "Female"])
+weight = st.number_input("Weight (kg)")
+height = st.number_input("Height (m)")
+max_hr = st.number_input("Max Heart Rate")
+avg_hr = st.number_input("Average Heart Rate")
+rest_hr = st.number_input("Resting Heart Rate")
+duration = st.number_input("Session Duration (hours)")
+workout_type = st.selectbox("Workout Type", ["Cardio", "Strength", "Flexibility"])
+fat = st.number_input("Fat Percentage")
+water = st.number_input("Water Intake (liters)")
+freq = st.number_input("Workout Frequency (days/week)")
+experience = st.selectbox("Experience Level", ["Beginner", "Intermediate", "Advanced"])
+bmi = st.number_input("BMI")
 
-    data = flask.request.get_json(force=True)
-
-    # Ensure the input data matches the model's expected features
-    # Assuming the input JSON is a dictionary where keys are column names
-    # and values are the corresponding data points for a single prediction.
-    # For multiple predictions, data should be a list of such dictionaries.
-
-    # Convert the input data to a DataFrame
-    try:
-        # If input is a list of dicts (multiple predictions)
-        if isinstance(data, list):
-            input_df = pd.DataFrame(data)
-        # If input is a single dict (one prediction)
-        else:
-            input_df = pd.DataFrame([data])
-            
-        # Ensure columns are in the same order as during training if possible
-        # This assumes X is available from the notebook state or columns are known
-        # For demonstration, we'll try to reorder based on current X (if available)
-        # In a real deployment, you'd define the expected feature order explicitly.
-        expected_columns = ['Age', 'Gender', 'Weight (kg)', 'Height (m)', 'Max_Heart_Rate', 
-                            'Avg_Heart_Rate', 'Resting_Heart_Rate', 'Session_Duration (hours)', 
-                            'Workout_Type', 'Fat_Percentage', 'Water_Intake (liters)', 
-                            'Workout_Frequency (days/week)', 'Experience_Level', 'BMI']
-        
-        # Check if all expected columns are in the input data
-        if not all(col in input_df.columns for col in expected_columns):
-            missing_cols = [col for col in expected_columns if col not in input_df.columns]
-            return flask.jsonify({'error': f'Missing expected features: {missing_cols}'}), 400
-
-        input_df = input_df[expected_columns]
-
-        predictions = model.predict(input_df)
-        # Convert predictions to a list for JSON serialization
-        return flask.jsonify({'predictions': predictions.tolist()})
-
-    except Exception as e:
-        return flask.jsonify({'error': str(e)}), 400
-
-if __name__ == '__main__':
-    # Run the Flask app
-    # In a production environment, use a more robust WSGI server like Gunicorn or uWSGI
-    app.run(host='0.0.0.0', port=5000)
+# Predict
+if st.button("Predict Calories Burned"):
+    df = pd.DataFrame([{
+        "Age": age, "Gender": 1 if gender == "Male" else 0,
+        "Weight (kg)": weight, "Height (m)": height, "Max_Heart_Rate": max_hr,
+        "Avg_Heart_Rate": avg_hr, "Resting_Heart_Rate": rest_hr,
+        "Session_Duration (hours)": duration, "Workout_Type": workout_type,
+        "Fat_Percentage": fat, "Water_Intake (liters)": water,
+        "Workout_Frequency (days/week)": freq, "Experience_Level": experience, "BMI": bmi
+    }])
+    result = model.predict(df)
+    st.success(f"Predicted Calories Burned: {result[0]:.2f}")
